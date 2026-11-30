@@ -1,217 +1,202 @@
+<div align="center">
+
 # 🛰️ HealthOrbit
 
-### Your whole care team, in sync with your medicines.
+### *Nobody should have to take their medicines alone.*
 
-> 💊 Forgot a tablet? 🔔 We remind you. 😟 Still missed? 👨‍👩‍👧 Your family, 🩺 doctor and 💊 pharmacist are told, so someone can help.
+**A Connected Care Platform for Medication Adherence & Missed-Dose Intelligence**
+
+[![CI](https://github.com/AARAV-git/healthorbit/actions/workflows/ci.yml/badge.svg)](https://github.com/AARAV-git/healthorbit/actions/workflows/ci.yml)
+[![Deploy](https://github.com/AARAV-git/healthorbit/actions/workflows/deploy.yml/badge.svg)](https://github.com/AARAV-git/healthorbit/actions/workflows/deploy.yml)
+![AWS Serverless](https://img.shields.io/badge/AWS-Serverless%20%7C%20SAM-FF9900?logo=amazonaws&logoColor=white)
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![React + TypeScript](https://img.shields.io/badge/React%2018-TypeScript%20%7C%20Tailwind-61DAFB?logo=react&logoColor=black)
+![Languages](https://img.shields.io/badge/i18n-EN%20%7C%20%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%7C%20%E0%A4%AE%E0%A4%B0%E0%A4%BE%E0%A4%A0%E0%A5%80-0F766E)
+![DPDP 2023](https://img.shields.io/badge/Privacy-DPDP%20Act%202023%20Consent-16A34A)
+
+</div>
 
 ---
 
-## 🤔 What problem does it solve?
+## 💡 The Problem We Solve
 
-People forget medicines, run out, skip them because of side effects, or stop when they feel better.
-**The doctor usually never finds out**, and the treatment quietly fails.
+In chronic and long-term treatments like **diabetes, hypertension, and TB**, taking medicines on time is half the cure. Yet in real life, patients forget doses, run out of stock, skip tablets due to side effects, or stop once they feel slightly better.
 
-HealthOrbit puts **everyone in one place**, so nobody is alone with their medicines.
+**The gap:** Doctors and families usually find out *weeks later*—or only after an avoidable hospital visit.
+
+**HealthOrbit** closes that loop in real time. It connects the **Patient, Family/Caretaker, Doctor, Pharmacist, and Hospital Admin** on a single consent-first platform—turning *"the patient is alone with their medicines"* into *"the whole care team is aware and ready to step in."*
 
 ---
 
-## ✨ How it works (30 seconds)
+## ⚡ How It Works (End-to-End)
 
+```mermaid
+flowchart LR
+    A["🩺 Doctor writes Rx<br/>(Fixed / Variable / Tapering / PRN)"] --> B["📅 Dose Generator<br/>(7-day IST→UTC rolling window)"]
+    B --> C["⏰ EventBridge Sweeper<br/>(Every 5 min via sparse due-index)"]
+    C --> D["🔔 Patient Reminder<br/>(In-app + SES Email)"]
+    D --> E{"Patient Action"}
+    E -->|"✅ Taken"| F["📊 Adherence Updated"]
+    E -->|"❌ Missed + Reason Code"| G["🚨 Alert Fan-Out<br/>(Idempotent alertSent guard)"]
+    E -->|"⏳ No response (30m grace)"| G
+    G --> H["👨‍👩‍👧 Family + 🩺 Doctor + 💊 Pharmacist<br/>Notified Instantly"]
+    H --> I["📈 Doctor Dashboard<br/>(Adherence %, Trends & Top Reasons)"]
 ```
- 🩺 Doctor writes prescription
-          │
-          ▼
- 💊 App makes a dose list (next 7 days, Indian time)
-          │
-          ▼
- 🔔 Patient gets a reminder at every dose time
-          │
-   ┌──────┴───────┐
-   ▼              ▼
- ✅ Taken      ❌ Missed  ──►  "Why?"  (forgot / side effects / ran out / cost ...)
-                                │
-                                ▼
-              📣 Family + 🩺 Doctor + 💊 Pharmacist are alerted
-                                │
-                                ▼
-              📊 Doctor sees adherence %, trends and reasons
-```
 
-If the patient does **nothing** for 30 minutes, the dose is marked **missed** automatically and the same alert goes out.
+### 🎯 Signature Feature: Missed-Dose Intelligence
+When a dose is missed, HealthOrbit doesn't just log a red X—it captures **why** (`FORGOT`, `SIDE_EFFECTS`, `RAN_OUT`, `COST`, `FELT_BETTER`, `UNWELL`, `OTHER`) using large, accessible tap targets, and immediately alerts the patient's active care circle so someone can act:
+- **Ran out / Cost** → Pharmacist or family steps in.
+- **Side effects / Felt unwell** → Doctor adjusts dosage or follows up.
+- **Forgot** → Caregiver checks in; doctor sees evening-dose drop-offs in weekly trends.
 
 ---
 
-## 👥 Who uses it?
+## 👥 Five Roles, One Synchronized Orbit
 
-| | Role | What they do |
+| Role | What They Do in HealthOrbit |
+|---|---|
+| 🧑 **Patient** | View today's doses, tap **Taken** or **Missed** (with reason), inspect 30-day adherence ring & calendar, manage their **Care Circle**, switch between **English, हिन्दी, मराठी** |
+| 👨‍👩‍👧 **Family / Caregiver** | Monitor linked patients in read-only mode, see 24-hour missed-dose flags, and receive instant missed-dose alerts |
+| 🩺 **Physician** | Prescribe complex schedules (`FIXED`, `VARIABLE`, `TAPERING`, `PRN`), track patients sorted by lowest adherence, analyze missed-dose reason breakdowns, and log monthly follow-up notes |
+| 💊 **Pharmacist** | Record dispensed medicines (`daysSupply`, batch, expiry) and track **Refills Due** within 3 days |
+| 🏥 **Hospital Admin** | View hospital-wide physicians, active patient counts, and aggregate 30-day adherence on a single overview screen |
+
+---
+
+## 🏗️ Cloud Architecture (100% Serverless on AWS)
+
+| Layer | AWS Service | Why It's Used |
 |---|---|---|
-| 🧑 | **Patient** | See today's doses, tap **Taken** or **Missed**, invite their care circle |
-| 👨‍👩‍👧 | **Family / Caretaker** | Watch loved ones, get a red flag when a dose is missed |
-| 🩺 | **Doctor** | Write prescriptions (even complex ones), see charts, write follow-up notes |
-| 💊 | **Pharmacist** | Log medicines given, see which refills are due |
-| 🏥 | **Hospital admin** | One page: doctors, patients, average adherence |
+| **Auth & RBAC** | **Amazon Cognito** | User Pool with 5 role groups (`PATIENT`, `CAREGIVER`, `PHYSICIAN`, `PHARMACIST`, `HOSPITAL_ADMIN`) + `PostConfirmation` Lambda trigger |
+| **API Layer** | **Amazon API Gateway** | REST API (`prod` stage) with Cognito JWT Authorizer & strict `AllowedOrigin` CORS |
+| **Compute** | **AWS Lambda (Python 3.12)** | 13 single-purpose handlers sharing `common/` modules (`db`, `auth`, `dose_generator`, `notify`, `audit`, `validators`) |
+| **Database** | **Amazon DynamoDB** | 9 on-demand tables with targeted GSIs (`due-index` sparse index, `linkedUser-index`, `prescription-index`, `pharmacy-index`, `email-index`, `org-index`) + TTL on notifications |
+| **Scheduling** | **Amazon EventBridge** | Single 5-minute `reminder_sweeper` rule (reminders, 30-min grace auto-miss, daily 00:xx IST window extension) + monthly summary rule |
+| **Notifications** | **Amazon SES + In-App** | Swappable notification channel (`notify.py`) sending email alerts and 30-day TTL in-app notifications |
+| **AI Summaries** | **Amazon Bedrock** *(optional)* | Monthly 3-sentence adherence brief for physicians using aggregate stats only (with deterministic template fallback) |
+| **Web Hosting** | **Amazon S3 + CloudFront** | Private S3 bucket via Origin Access Control (OAC), HTTPS redirect, and SPA `403/404 → /index.html` routing |
+| **Observability** | **Amazon CloudWatch** | Structured Lambda logs across all handlers and background sweepers |
 
-> 🔒 **Privacy first:** a person can see a patient's data **only if the patient invited them and they accepted**. The patient can remove anyone at any time.
-
----
-
-## 🧰 What is it built with?
-
-| 🧩 Part | ☁️ AWS service | 💡 Why |
-|---|---|---|
-| Login | **Cognito** | Sign-up, sign-in, roles |
-| API | **API Gateway** | Safe door to the backend |
-| Code | **Lambda** (Python 3.12) | Runs only when needed |
-| Data | **DynamoDB** | Fast, scales by itself |
-| Clock | **EventBridge** | Wakes up every 5 minutes to send reminders |
-| Email | **SES** | Missed-dose emails |
-| Website | **S3 + CloudFront** | Fast and secure (HTTPS) |
-| Logs | **CloudWatch** | See what happened |
-| AI summary *(optional)* | **Bedrock** | Monthly summary for the doctor |
-
-Website: **React + TypeScript + Tailwind**. Works on phones. Languages: **English, हिन्दी, मराठी**.
+### 📐 Design Decisions That Matter
+- **IST-First, UTC-Stored:** All prescription schedules are authored in **IST (`+05:30`)**, converted to **UTC ISO-8601** strings for storage/comparison, and grouped back into IST calendar days—eliminating midnight boundary bugs.
+- **Sparse `due-index`:** Only unresolved `SCHEDULED` doses carry `pendingKey = PENDING#<IST_DATE>`. Once taken or missed, `pendingKey` is removed, so the 5-minute sweeper queries a tiny partition instead of scanning `dose-events`.
+- **Idempotent Everything:** Deterministic `uuid5` dose IDs + conditional DynamoDB puts prevent duplicate doses; a conditional write on `alertSent` prevents duplicate missed-dose alerts even under concurrent invocations.
 
 ---
 
-## 🚀 Deploy to AWS (easy way)
+## 🔒 Privacy & DPDP Act, 2023 Readiness
 
-### ✅ Before you start
-1. An **AWS account** (use an admin user, not root) and the **AWS CLI** set up: `aws configure` (region `ap-south-1`)
-2. Install **SAM CLI**, **Python 3.12**, **Node 20**
-3. In the AWS console open **SES → Verified identities** (Mumbai region) and verify:
-   - your **sender** email
-   - every **demo email** you will use (SES starts in "sandbox" and only sends to verified emails)
+- **Explicit Consent Gate:** Newly signed-up users must accept plain-language health data consent (`ConsentPage`) before accessing the app.
+- **Patient-Owned Care Circle:** Nobody can view a patient's prescriptions, doses, or adherence unless the patient invites them and they accept (`care-links` status = `ACTIVE`). Access can be revoked anytime.
+- **Audit Trail:** Cross-user reads and clinical writes are recorded to `healthorbit-audit-log`.
+- **Role Guardrails:** Self-signup is restricted to `PATIENT` and `CAREGIVER`; clinical/admin roles (`PHYSICIAN`, `PHARMACIST`, `HOSPITAL_ADMIN`) are provisioned via admin/seed workflows.
 
-### 🎯 One command
+---
+
+## 🚀 Quick Start & Deployment
+
+### Prerequisites
+- **AWS Account** (IAM admin user configured via `aws configure`, region `ap-south-1`)
+- **AWS CLI v2**, **AWS SAM CLI**, **Python 3.12**, **Node.js 20+**
+- **Amazon SES (Mumbai / `ap-south-1`)**: Verify your sender email and any demo recipient emails under **SES → Verified identities** (required while in SES Sandbox).
+
+### Option 1: One-Command Deploy (`deploy.sh`)
 
 ```bash
-SES_SENDER=you@example.com ./deploy.sh
+SES_SENDER=you@verified-email.com ./deploy.sh
 ```
 
-This does everything: creates the website hosting, deploys the backend, builds the website, uploads it, and clears the cache. At the end it prints your **website link** 🎉 (the first run takes about 10 minutes).
+> On Windows PowerShell:
+> ```powershell
+> $env:SES_SENDER="you@verified-email.com"; bash deploy.sh
+> ```
 
-### 🌱 Add demo data (first time only)
+`deploy.sh` provisions S3 + CloudFront ([infra/frontend-hosting.yaml](infra/frontend-hosting.yaml)), builds & deploys the SAM backend ([backend/template.yaml](backend/template.yaml)) with locked-down CORS, writes `frontend/.env`, builds the React app, syncs to S3, and invalidates CloudFront.
+
+### Option 2: Automated CI/CD (GitHub Actions)
+- **CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)): Runs `pytest`, `tsc --noEmit`, `vite build`, and `sam validate --lint` on every push & PR.
+- **CD** ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)): On every push to `main`, gates on CI and deploys the full stack to AWS. Add these repository secrets under **Settings → Secrets and variables → Actions**:
+  - `AWS_ACCESS_KEY_ID`
+  - `AWS_SECRET_ACCESS_KEY`
+  - `SES_SENDER`
+
+---
+
+## 🌱 Seed Realistic Demo Data
+
+After your first deploy, populate Cognito + DynamoDB with 2 patients, 30 days of dose history, variable/tapering TB & diabetes schedules, dispense records, and follow-up notes:
 
 ```bash
 cd backend
 python scripts/seed_data.py --region ap-south-1 --pool-id <UserPoolId>
 ```
 
-(`UserPoolId` is printed at the end of `deploy.sh`.)
+| Demo Account | Role | Scenario |
+|---|---|---|
+| `ramesh@healthorbit.demo` | 🧑 **Patient** | Type 2 Diabetes + Hypertension, 30 days of history (~78% adherence) |
+| `sunita@healthorbit.demo` | 🧑 **Patient** | Pulmonary TB with variable RHZE + tapering Prednisolone schedules |
+| `anita@healthorbit.demo` | 👨‍👩‍👧 **Family** | Linked to Ramesh (`FAMILY`), sees 24h missed-dose flags |
+| `dr.mehta@healthorbit.demo` | 🩺 **Physician** | Linked to both patients at Sunrise Hospital |
+| `pharmacist@healthorbit.demo` | 💊 **Pharmacist** | Linked to both patients at CityCare Pharmacy |
+| `admin@healthorbit.demo` | 🏥 **Hospital Admin** | Sunrise Hospital aggregate overview |
 
-| Demo login | Role |
-|---|---|
-| `ramesh@healthorbit.demo` | 🧑 Patient (30 days of history) |
-| `sunita@healthorbit.demo` | 🧑 Patient (complex tapering schedule) |
-| `anita@healthorbit.demo` | 👨‍👩‍👧 Family |
-| `dr.mehta@healthorbit.demo` | 🩺 Doctor |
-| `pharmacist@healthorbit.demo` | 💊 Pharmacist |
-| `admin@healthorbit.demo` | 🏥 Hospital admin |
+**Demo Password (all accounts):** `HealthOrbit#2026`
 
-Password for all: `HealthOrbit#2026`
-
-> 💡 These demo emails are not real, so email alerts will not arrive for them. The 🔔 **bell inside the app** always works. For real emails, change the emails in the seed script to your own verified ones.
+> 💡 The in-app notification bell works out of the box for all accounts. To receive live SES emails, replace the demo emails in `seed_data.py` with your SES-verified addresses.
 
 ---
 
-## 🧪 Try the main story (2 minutes)
-
-1. 🧑 Sign in as **Ramesh** → see today's doses
-2. Tap **Missed** → pick a reason → **Submit**
-3. 🩺 Sign in as **Dr. Mehta** → the bell lights up → open **Ramesh** → charts and the reason breakdown show the new miss
-4. 👨‍👩‍👧 Sign in as **Anita** → red flag on Ramesh's card
-5. 🌐 Switch language to **हिन्दी** or **मराठी** on the patient screens
-
----
-
-## 🔁 Update later
-
-Changed some code? Run the same command again:
+## 💻 Local Development & Tests
 
 ```bash
-SES_SENDER=you@example.com ./deploy.sh
+# 1. Backend unit tests (24 tests, no AWS account required)
+cd backend
+pip install -r requirements.txt
+python -m pytest tests/ -v
+
+# 2. Frontend dev server (points to your deployed API)
+cd frontend
+cp .env.example .env   # fill VITE_API_URL, VITE_USER_POOL_ID, VITE_USER_POOL_CLIENT_ID, VITE_AWS_REGION
+npm install
+npm run dev            # http://localhost:5173
 ```
-
-Go back to a working version: `git checkout <good-commit> && SES_SENDER=... ./deploy.sh`
-Tag a good version before a demo: `git tag demo-ready`.
-
-> ⚠️ Never edit Lambda code in the AWS console. It is overwritten on the next deploy.
 
 ---
 
-## 💻 Run on your computer (for developers)
+## 🗂️ Repository Structure
 
-```bash
-# Backend tests (no AWS needed)
-cd backend && pip install -r requirements.txt && pytest tests
-
-# Website (uses your deployed backend)
-cd frontend && cp .env.example .env   # fill in the 4 values from deploy output
-npm install && npm run dev            # http://localhost:5173
-```
-
-To call the live API from your laptop, re-deploy with `AllowedOrigin=http://localhost:5173`.
-
----
-
-## 🗂️ Folder map
-
-```
+```text
 healthorbit/
-├── deploy.sh                 ← one-command deploy
+├── .github/workflows/
+│   ├── ci.yml                     # Pytest, TypeScript, Vite build, SAM validate
+│   └── deploy.yml                 # Full AWS CI/CD pipeline on push to main
+├── deploy.sh                      # 5-step one-command local deploy script
 ├── infra/
-│   └── frontend-hosting.yaml ← S3 + CloudFront for the website
-├── backend/                  ← Python on Lambda (AWS SAM)
-│   ├── template.yaml         ← ALL backend AWS resources
-│   ├── src/common/           ← shared code (db, auth, dose generator, notify...)
-│   ├── src/handlers/         ← one Lambda per feature (13)
-│   ├── scripts/seed_data.py  ← demo data
-│   └── tests/                ← dose schedule, adherence maths, who-can-see-whom
-└── frontend/                 ← React website
+│   └── frontend-hosting.yaml      # Private S3 + CloudFront OAC + SPA error routing
+├── backend/
+│   ├── template.yaml              # Cognito, API Gateway, 9 DynamoDB tables, 13 Lambdas, EventBridge
+│   ├── samconfig.toml             # SAM CLI defaults (healthorbit / ap-south-1)
+│   ├── requirements.txt           # boto3, pytest
+│   ├── scripts/seed_data.py       # Demo users, care links, 30-day history
+│   ├── tests/                     # Dose generator, adherence math, access control tests
+│   └── src/
+│       ├── common/                # constants, db, auth, responses, validators, notify, dose_generator, audit
+│       └── handlers/              # 13 Lambda handlers (users, orgs, care_links, prescriptions, doses, ...)
+└── frontend/
+    ├── public/manifest.json       # Installable PWA manifest
     └── src/
-        ├── api/              ← one file per backend feature
-        ├── auth/             ← login state + route protection
-        ├── components/       ← buttons, cards, charts, dose cards, forms
-        ├── pages/            ← screens for every role
-        └── i18n/             ← English, Hindi, Marathi texts
+        ├── api/                   # Typed API clients (one per backend handler)
+        ├── auth/                  # Amplify Cognito AuthContext + ProtectedRoute
+        ├── components/            # MissedReasonModal, ScheduleBuilder, Adherence charts, CareCircle
+        ├── hooks/                 # TanStack Query hooks (1-min dose polling, 30s notifications)
+        ├── i18n/                  # English (en), Hindi (hi), Marathi (mr)
+        └── pages/                 # Role-specific screens for all 5 personas
 ```
 
 ---
 
-## 🛟 Something not working?
+<div align="center">
 
-| 😕 Problem | 🔧 Likely fix |
-|---|---|
-| Login works but every call fails with **401** | The ID token must be used (the app does this). Check `VITE_USER_POOL_CLIENT_ID` |
-| Browser shows a **CORS error** | `AllowedOrigin` must be exactly your website link. Run `./deploy.sh` again |
-| New user has **no role** | The sign-up trigger failed. Check the CloudWatch log of `PostConfirmationFunction`, then sign out and in |
-| **No emails** | Sender or recipient not verified in SES (Mumbai), or check spam. The in-app 🔔 still works |
-| Page refresh gives **AccessDenied** | Re-run `./deploy.sh` (CloudFront must send unknown paths to `index.html`) |
-| Old design still showing | CloudFront cache. `deploy.sh` clears it; wait 1 minute |
-| **No reminders** | EventBridge rule disabled, or doses have no `pendingKey` |
-| Doses at the **wrong time** | Times are entered in **IST** and stored in UTC. See `common/constants.py` |
-| Deploy ends in `ROLLBACK_COMPLETE` | CloudFormation → Events → the first red line is the real error. Then `sam delete` and deploy again |
+Built with ❤️ on **AWS Serverless** so nobody has to take their medicines alone.
 
----
-
-## 💰 Cost and clean-up
-
-Demo traffic costs very little (all services are pay-per-use). Set a **Billing budget alert** (for example ₹500) first.
-
-When you are done:
-
-```bash
-sam delete --stack-name healthorbit --region ap-south-1
-aws s3 rm s3://<bucket-name> --recursive        # name is in the healthorbit-web stack output
-aws cloudformation delete-stack --stack-name healthorbit-web --region ap-south-1
-```
-
----
-
-## 🔐 Good to know (safety notes)
-
-- Only **Patient** and **Family** can sign up on their own. Doctors, pharmacists and hospital admins are created by an admin (or the seed script). A real product would also check the doctor's **medical registration number**.
-- Data is used only with the patient's consent (**DPDP Act, 2023**). The first screen after sign-up asks for it, and every access by another person is written to an audit log.
-- Never commit `.env` files or AWS keys to Git.
-
-Made with ❤️ so that nobody has to take their medicines alone.
+</div>
