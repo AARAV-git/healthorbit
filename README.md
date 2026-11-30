@@ -95,9 +95,9 @@ When a dose is missed, HealthOrbit doesn't just log a red X—it captures **why*
 ## 🚀 Quick Start & Deployment
 
 ### Prerequisites
-- **AWS Account** (IAM admin user configured via `aws configure`, region `ap-south-1`)
+- **AWS Account** (IAM admin user configured via `aws configure`, region `ap-southeast-2`)
 - **AWS CLI v2**, **AWS SAM CLI**, **Python 3.12**, **Node.js 20+**
-- **Amazon SES (Mumbai / `ap-south-1`)**: Verify your sender email and any demo recipient emails under **SES → Verified identities** (required while in SES Sandbox).
+- **Amazon SES (Sydney / `ap-southeast-2`)**: Verify your sender email and any demo recipient emails under **SES → Verified identities** (required while in SES Sandbox).
 
 ### Option 1: One-Command Deploy (`deploy.sh`)
 
@@ -120,25 +120,48 @@ SES_SENDER=you@verified-email.com ./deploy.sh
 
 ---
 
+## 🌐 Live Demo & Testing Guide
+
+**Live App:** https://d30cy9aqj1ksn0.cloudfront.net
+
+### 🔑 Demo Login Credentials
+All demo accounts use the same password: **`HealthOrbit#2026`**
+
+| Role | Name | Login ID (Email) | Password | What's Pre-Seeded |
+|---|---|---|---|---|
+| 🧑 **Patient 1** | Ramesh Patil | `ramesh@healthorbit.demo` | `HealthOrbit#2026` | Type 2 Diabetes + Hypertension, 30 days of history (~78% adherence) |
+| 🧑 **Patient 2** | Sunita Rao | `sunita@healthorbit.demo` | `HealthOrbit#2026` | Pulmonary TB with variable RHZE + tapering Prednisolone schedules |
+| 👨‍👩‍👧 **Caregiver** | Anita Patil | `anita@healthorbit.demo` | `HealthOrbit#2026` | Linked to Ramesh (`FAMILY`), sees 24h missed-dose flags |
+| 🩺 **Physician** | Dr. Anil Mehta | `dr.mehta@healthorbit.demo` | `HealthOrbit#2026` | Linked to both patients at Sunrise Hospital |
+| 💊 **Pharmacist** | Pooja Shah | `pharmacist@healthorbit.demo` | `HealthOrbit#2026` | Linked to both patients at CityCare Pharmacy |
+| 🏥 **Hospital Admin** | Hema Admin | `admin@healthorbit.demo` | `HealthOrbit#2026` | Sunrise Hospital aggregate overview |
+
+### 🧪 Step-by-Step QA Checklist (For Testers)
+1. **Patient Flow (`ramesh@healthorbit.demo`)**
+   - View today's scheduled doses and mark one as **Taken**.
+   - Mark another dose as **Missed**, select a reason (e.g., `SIDE_EFFECTS` or `RAN_OUT`), and submit.
+   - Check the **30-day adherence ring & calendar**, open **Care Circle** to view linked family/clinicians, and test the **English / हिन्दी / मराठी** language switcher in the header.
+2. **Caregiver Flow (`anita@healthorbit.demo`)**
+   - Open the **notification bell** to verify the missed-dose alert arrived.
+   - Confirm Ramesh's dashboard appears in read-only mode with the 24-hour missed-dose flag.
+3. **Physician Flow (`dr.mehta@healthorbit.demo`)**
+   - Check the **alert bell**, then open **Ramesh Patil** to inspect the updated adherence chart and missed-dose reason breakdown.
+   - Open **Prescriptions** and create a new schedule using the `FIXED` / `VARIABLE` / `TAPERING` / `PRN` builder, and add a follow-up note.
+4. **Pharmacist Flow (`pharmacist@healthorbit.demo`)**
+   - Review **Refills Due** (medicines running low within 3 days) and log a new dispense record (`daysSupply`, batch number, expiry).
+5. **Hospital Admin Flow (`admin@healthorbit.demo`)**
+   - Verify Sunrise Hospital's physician list, active patient counts, and aggregate 30-day adherence metrics.
+
+---
+
 ## 🌱 Seed Realistic Demo Data
 
 After your first deploy, populate Cognito + DynamoDB with 2 patients, 30 days of dose history, variable/tapering TB & diabetes schedules, dispense records, and follow-up notes:
 
 ```bash
 cd backend
-python scripts/seed_data.py --region ap-south-1 --pool-id <UserPoolId>
+python scripts/seed_data.py --region ap-southeast-2 --pool-id <UserPoolId>
 ```
-
-| Demo Account | Role | Scenario |
-|---|---|---|
-| `ramesh@healthorbit.demo` | 🧑 **Patient** | Type 2 Diabetes + Hypertension, 30 days of history (~78% adherence) |
-| `sunita@healthorbit.demo` | 🧑 **Patient** | Pulmonary TB with variable RHZE + tapering Prednisolone schedules |
-| `anita@healthorbit.demo` | 👨‍👩‍👧 **Family** | Linked to Ramesh (`FAMILY`), sees 24h missed-dose flags |
-| `dr.mehta@healthorbit.demo` | 🩺 **Physician** | Linked to both patients at Sunrise Hospital |
-| `pharmacist@healthorbit.demo` | 💊 **Pharmacist** | Linked to both patients at CityCare Pharmacy |
-| `admin@healthorbit.demo` | 🏥 **Hospital Admin** | Sunrise Hospital aggregate overview |
-
-**Demo Password (all accounts):** `HealthOrbit#2026`
 
 > 💡 The in-app notification bell works out of the box for all accounts. To receive live SES emails, replace the demo emails in `seed_data.py` with your SES-verified addresses.
 
@@ -172,7 +195,7 @@ healthorbit/
 │   └── frontend-hosting.yaml      # Private S3 + CloudFront OAC + SPA error routing
 ├── backend/
 │   ├── template.yaml              # Cognito, API Gateway, 9 DynamoDB tables, 13 Lambdas, EventBridge
-│   ├── samconfig.toml             # SAM CLI defaults (healthorbit / ap-south-1)
+│   ├── samconfig.toml             # SAM CLI defaults (healthorbit / ap-southeast-2)
 │   ├── requirements.txt           # boto3, pytest
 │   ├── scripts/seed_data.py       # Demo users, care links, 30-day history
 │   ├── tests/                     # Dose generator, adherence math, access control tests
