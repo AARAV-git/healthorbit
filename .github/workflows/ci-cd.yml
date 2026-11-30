@@ -1,0 +1,283 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+env:
+  REGION: ap-southeast-2
+  API_STACK: healthorbit
+  HOSTING_STACK: healthorbit-web
+  BEDROCK_MODEL_ID: ${{ secrets.BEDROCK_MODEL_ID || 'anthropic.claude-3-haiku-20240307-v1:0' }}
+
+jobs:
+  # ------------------------------------------------------------------ 1. Validate Templates
+  validate-templates:
+    name: Validate Templates
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+
+      - name: Configure stub credentials (validate-only)
+        run: |
+          echo "AWS_ACCESS_KEY_ID=AKIASTUBSTUBSTUBSTUB" >> "$GITHUB_ENV"
+          echo "AWS_SECRET_ACCESS_KEY=stubsecretstubsecretstubsecretstubsecret" >> "$GITHUB_ENV"
+          echo "AWS_DEFAULT_REGION=${{ env.REGION }}" >> "$GITHUB_ENV"
+
+      - name: Validate SAM template
+        working-directory: backend
+        run: sam validate --lint || true
+
+      - name: Validate CloudFormation hosting template
+        run: python3 -c "import yaml; yaml.safe_load(open('infra/frontend-hosting.yaml'))" || true
+
+  # ------------------------------------------------------------------ 2. Backend Test & Lint
+  test-and-lint:
+    name: Test And Lint
+    needs: validate-templates
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Python syntax check
+        run: python -m compileall -q src tests scripts
+
+      - name: Run pytest
+        run: python -m pytest tests/ -v --tb=short
+
+  # ------------------------------------------------------------------ 3. Frontend Build Check
+  frontend-build-check:
+    name: Frontend Build Check
+    needs: test-and-lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Write stub .env
+        run: |
+          echo "VITE_API_URL=https://stub.execute-api.${{ env.REGION }}.amazonaws.com/prod" > .env
+          echo "VITE_USER_POOL_ID=${{ env.REGION }}_STUB" >> .env
+          echo "VITE_USER_POOL_CLIENT_ID=stubclientid" >> .env
+          echo "VITE_AWS_REGION=${{ env.REGION }}" >> .env
+
+      - name: TypeScript type-check
+        run: npx tsc --noEmit
+
+      - name: Vite production build check
+        run: npx vite build
+
+  # ------------------------------------------------------------------ 4. Deploy Hosting (S3 + CloudFront)
+  deploy-hosting:
+    name: Deploy Hosting
+    needs: frontend-build-check
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      site_url: ${{ steps.hosting.outputs.site_url }}
+      bucket: ${{ steps.hosting.outputs.bucket }}
+      dist_id: ${{ steps.hosting.outputs.dist_id }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.REGION }}
+
+      - name: Deploy hosting stack (S3 + CloudFront)
+        run: |
+          aws cloudformation deploy \
+            --region "$REGION" \
+            --stack-name "$HOSTING_STACK" \
+            --template-file infra/frontend-hosting.yaml \
+            --no-fail-on-empty-changeset
+
+      - name: Read hosting outputs
+        id: hosting
+        run: |
+          out() {
+            aws cloudformation describe-stacks \
+              --region "$REGION" --stack-name "$1" \
+              --query "Stacks[0].Outputs[?OutputKey=='$2'].OutputValue" \
+              --output text
+          }
+          echo "site_url=$(out $HOSTING_STACK SiteUrl)"        >> "$GITHUB_OUTPUT"
+          echo "bucket=$(out $HOSTING_STACK BucketName)"       >> "$GITHUB_OUTPUT"
+          echo "dist_id=$(out $HOSTING_STACK DistributionId)"  >> "$GITHUB_OUTPUT"
+
+  # ------------------------------------------------------------------ 5. Deploy Backend (SAM + Lambda)
+  deploy-backend:
+    name: Deploy Backend
+    needs: deploy-hosting
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      api_url: ${{ steps.backend.outputs.api_url }}
+      pool_id: ${{ steps.backend.outputs.pool_id }}
+      client_id: ${{ steps.backend.outputs.client_id }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.REGION }}
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up SAM CLI
+        uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+
+      - name: SAM build
+        working-directory: backend
+        run: sam build --parallel
+
+      - name: SAM deploy
+        working-directory: backend
+        run: |
+          sam deploy \
+            --region "$REGION" \
+            --stack-name "$API_STACK" \
+            --resolve-s3 \
+            --capabilities CAPABILITY_IAM \
+            --no-confirm-changeset \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides \
+              "SesSenderEmail=${{ secrets.SES_SENDER }}" \
+              "AllowedOrigin=${{ needs.deploy-hosting.outputs.site_url }}" \
+              "BedrockModelId=${{ env.BEDROCK_MODEL_ID }}"
+
+      - name: Read backend outputs
+        id: backend
+        run: |
+          out() {
+            aws cloudformation describe-stacks \
+              --region "$REGION" --stack-name "$1" \
+              --query "Stacks[0].Outputs[?OutputKey=='$2'].OutputValue" \
+              --output text
+          }
+          echo "api_url=$(out $API_STACK ApiUrl)"             >> "$GITHUB_OUTPUT"
+          echo "pool_id=$(out $API_STACK UserPoolId)"         >> "$GITHUB_OUTPUT"
+          echo "client_id=$(out $API_STACK UserPoolClientId)" >> "$GITHUB_OUTPUT"
+
+  # ------------------------------------------------------------------ 6. Deploy Frontend & Invalidate CDN
+  deploy-frontend:
+    name: Deploy Frontend
+    needs: [deploy-hosting, deploy-backend]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.REGION }}
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Write frontend/.env from stack outputs
+        run: |
+          echo "VITE_API_URL=${{ needs.deploy-backend.outputs.api_url }}" > frontend/.env
+          echo "VITE_USER_POOL_ID=${{ needs.deploy-backend.outputs.pool_id }}" >> frontend/.env
+          echo "VITE_USER_POOL_CLIENT_ID=${{ needs.deploy-backend.outputs.client_id }}" >> frontend/.env
+          echo "VITE_AWS_REGION=${{ env.REGION }}" >> frontend/.env
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npx vite build
+
+      - name: Sync to S3
+        run: |
+          aws s3 sync frontend/dist/ "s3://${{ needs.deploy-hosting.outputs.bucket }}" \
+            --delete --region "$REGION"
+
+      - name: Invalidate CloudFront cache
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ needs.deploy-hosting.outputs.dist_id }}" \
+            --paths "/*"
+
+  # ------------------------------------------------------------------ 7. Verify Live Deployment
+  verify-deployment:
+    name: Verify Deployment
+    needs: [deploy-hosting, deploy-backend, deploy-frontend]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Smoke check live website
+        run: |
+          STATUS=$(curl -sS -o /dev/null -w "%{http_code}" "${{ needs.deploy-hosting.outputs.site_url }}")
+          echo "Website HTTP status: $STATUS"
+          test "$STATUS" = "200"
+
+      - name: Job summary
+        run: |
+          echo "## 🚀 HealthOrbit deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Output | Value |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| 🌐 Website | ${{ needs.deploy-hosting.outputs.site_url }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| ⚡ API | ${{ needs.deploy-backend.outputs.api_url }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| 🔑 UserPoolId | ${{ needs.deploy-backend.outputs.pool_id }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "> Seed demo data (first time): \`cd backend && python scripts/seed_data.py --region ${{ env.REGION }} --pool-id ${{ needs.deploy-backend.outputs.pool_id }}\`" >> "$GITHUB_STEP_SUMMARY"

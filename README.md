@@ -6,8 +6,7 @@
 
 **A Connected Care Platform for Medication Adherence & Missed-Dose Intelligence**
 
-[![CI](https://github.com/AARAV-git/healthorbit/actions/workflows/ci.yml/badge.svg)](https://github.com/AARAV-git/healthorbit/actions/workflows/ci.yml)
-[![Deploy](https://github.com/AARAV-git/healthorbit/actions/workflows/deploy.yml/badge.svg)](https://github.com/AARAV-git/healthorbit/actions/workflows/deploy.yml)
+[![CI/CD Pipeline](https://github.com/AARAV-git/healthorbit/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/AARAV-git/healthorbit/actions/workflows/ci-cd.yml)
 ![AWS Serverless](https://img.shields.io/badge/AWS-Serverless%20%7C%20SAM-FF9900?logo=amazonaws&logoColor=white)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![React + TypeScript](https://img.shields.io/badge/React%2018-TypeScript%20%7C%20Tailwind-61DAFB?logo=react&logoColor=black)
@@ -114,8 +113,7 @@ SES_SENDER=you@verified-email.com ./deploy.sh
 `deploy.sh` provisions S3 + CloudFront ([infra/frontend-hosting.yaml](infra/frontend-hosting.yaml)), builds & deploys the SAM backend ([backend/template.yaml](backend/template.yaml)) with locked-down CORS, writes `frontend/.env`, builds the React app, syncs to S3, and invalidates CloudFront.
 
 ### Option 2: Automated CI/CD (GitHub Actions)
-- **CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)): Runs `pytest`, `tsc --noEmit`, `vite build`, and `sam validate --lint` on every push & PR.
-- **CD** ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)): On every push to `main`, gates on CI and deploys the full stack to AWS. Add these repository secrets under **Settings → Secrets and variables → Actions**:
+- **CI/CD** ([.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml)): Multi-stage pipeline running template validation, `pytest`, `tsc --noEmit`, and `vite build` on every push & PR, then deploying hosting (S3 + CloudFront), backend (SAM + Lambda), frontend, and smoke-checking the live site on pushes to `main`. Add these repository secrets under **Settings → Secrets and variables → Actions**:
   - `AWS_ACCESS_KEY_ID`
   - `AWS_SECRET_ACCESS_KEY`
   - `SES_SENDER`
@@ -168,8 +166,7 @@ npm run dev            # http://localhost:5173
 ```text
 healthorbit/
 ├── .github/workflows/
-│   ├── ci.yml                     # Pytest, TypeScript, Vite build, SAM validate
-│   └── deploy.yml                 # Full AWS CI/CD pipeline on push to main
+│   └── ci-cd.yml                  # 7-stage CI/CD pipeline (validate, test, build, deploy, verify)
 ├── deploy.sh                      # 5-step one-command local deploy script
 ├── infra/
 │   └── frontend-hosting.yaml      # Private S3 + CloudFront OAC + SPA error routing
