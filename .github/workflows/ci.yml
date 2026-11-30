@@ -81,11 +81,10 @@ jobs:
           use-installer: true
 
       - name: Configure stub credentials (validate-only, no deployment)
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: "AKIASTUBSTUBSTUBSTUB"
-          aws-secret-access-key: "stubsecretstubsecretstubsecretstubsecret"
-          aws-region: ap-southeast-2
+        run: |
+          echo "AWS_ACCESS_KEY_ID=AKIASTUBSTUBSTUBSTUB" >> $GITHUB_ENV
+          echo "AWS_SECRET_ACCESS_KEY=stubsecretstubsecretstubsecretstubsecret" >> $GITHUB_ENV
+          echo "AWS_DEFAULT_REGION=ap-southeast-2" >> $GITHUB_ENV
 
       - name: sam validate --lint
         working-directory: backend
