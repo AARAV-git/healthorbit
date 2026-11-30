@@ -1,0 +1,16 @@
+version = 0.1
+
+[default.global.parameters]
+stack_name = "healthorbit"
+
+[default.build.parameters]
+cached = true
+parallel = true
+
+[default.deploy.parameters]
+stack_name = "healthorbit"
+region = "ap-south-1"
+resolve_s3 = true
+capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM"
+confirm_changeset = true
+parameter_overrides = "SesSenderEmail=\"alerts@example.com\" BedrockModelId=\"anthropic.claude-3-haiku-20240307-v1:0\" AllowedOrigin=\"*\""

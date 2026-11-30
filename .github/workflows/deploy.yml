@@ -1,0 +1,171 @@
+name: Deploy
+
+# Deploys the full stack to AWS on every push to main.
+# Requires these repository secrets (Settings → Secrets → Actions):
+#   AWS_ACCESS_KEY_ID         IAM user access key (needs SAM, S3, CloudFront, Cognito, SES permissions)
+#   AWS_SECRET_ACCESS_KEY     Matching secret key
+#   SES_SENDER                Your SES-verified sender email  e.g. alerts@yourdomain.com
+# Optional:
+#   BEDROCK_MODEL_ID          Defaults to anthropic.claude-3-haiku-20240307-v1:0
+
+on:
+  push:
+    branches: [main]
+
+env:
+  REGION: ap-south-1
+  API_STACK: healthorbit
+  HOSTING_STACK: healthorbit-web
+  BEDROCK_MODEL_ID: ${{ secrets.BEDROCK_MODEL_ID || 'anthropic.claude-3-haiku-20240307-v1:0' }}
+
+jobs:
+  # ------------------------------------------------------------------ CI gate
+  ci:
+    name: CI gate (tests + build)
+    uses: ./.github/workflows/ci.yml   # re-uses the CI workflow; deploy only if CI passes
+
+  # ------------------------------------------------------------------ Deploy
+  deploy:
+    name: Deploy to AWS
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: production           # optional: add required reviewers in repo settings
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # ---- AWS credentials ----
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.REGION }}
+
+      # ---- Node (frontend build) ----
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # ---- Python + SAM (backend build) ----
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up SAM CLI
+        uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+
+      # ==================================================================
+      # Step 1 – website hosting (S3 + CloudFront)
+      #   Idempotent: creates on first run, no-ops on subsequent runs.
+      # ==================================================================
+      - name: Deploy hosting stack (S3 + CloudFront)
+        run: |
+          aws cloudformation deploy \
+            --region "$REGION" \
+            --stack-name "$HOSTING_STACK" \
+            --template-file infra/frontend-hosting.yaml \
+            --no-fail-on-empty-changeset
+
+      - name: Read hosting outputs
+        id: hosting
+        run: |
+          out() {
+            aws cloudformation describe-stacks \
+              --region "$REGION" --stack-name "$1" \
+              --query "Stacks[0].Outputs[?OutputKey=='$2'].OutputValue" \
+              --output text
+          }
+          echo "site_url=$(out $HOSTING_STACK SiteUrl)"        >> "$GITHUB_OUTPUT"
+          echo "bucket=$(out $HOSTING_STACK BucketName)"       >> "$GITHUB_OUTPUT"
+          echo "dist_id=$(out $HOSTING_STACK DistributionId)"  >> "$GITHUB_OUTPUT"
+
+      # ==================================================================
+      # Step 2 – backend (SAM build + deploy)
+      # ==================================================================
+      - name: SAM build
+        working-directory: backend
+        run: sam build --parallel
+
+      - name: SAM deploy
+        working-directory: backend
+        run: |
+          sam deploy \
+            --region "$REGION" \
+            --stack-name "$API_STACK" \
+            --resolve-s3 \
+            --capabilities CAPABILITY_IAM \
+            --no-confirm-changeset \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides \
+              "SesSenderEmail=${{ secrets.SES_SENDER }}" \
+              "AllowedOrigin=${{ steps.hosting.outputs.site_url }}" \
+              "BedrockModelId=${{ env.BEDROCK_MODEL_ID }}"
+
+      - name: Read backend outputs
+        id: backend
+        run: |
+          out() {
+            aws cloudformation describe-stacks \
+              --region "$REGION" --stack-name "$1" \
+              --query "Stacks[0].Outputs[?OutputKey=='$2'].OutputValue" \
+              --output text
+          }
+          echo "api_url=$(out $API_STACK ApiUrl)"             >> "$GITHUB_OUTPUT"
+          echo "pool_id=$(out $API_STACK UserPoolId)"         >> "$GITHUB_OUTPUT"
+          echo "client_id=$(out $API_STACK UserPoolClientId)" >> "$GITHUB_OUTPUT"
+
+      # ==================================================================
+      # Step 3 – frontend: write .env, build, sync to S3
+      # ==================================================================
+      - name: Write frontend/.env from stack outputs
+        run: |
+          cat > frontend/.env <<ENV
+          VITE_API_URL=${{ steps.backend.outputs.api_url }}
+          VITE_USER_POOL_ID=${{ steps.backend.outputs.pool_id }}
+          VITE_USER_POOL_CLIENT_ID=${{ steps.backend.outputs.client_id }}
+          VITE_AWS_REGION=${{ env.REGION }}
+          ENV
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npx vite build
+
+      - name: Sync to S3
+        run: |
+          aws s3 sync frontend/dist/ "s3://${{ steps.hosting.outputs.bucket }}" \
+            --delete --region "$REGION"
+
+      # ==================================================================
+      # Step 4 – invalidate CloudFront cache
+      # ==================================================================
+      - name: Invalidate CloudFront cache
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ steps.hosting.outputs.dist_id }}" \
+            --paths "/*"
+
+      # ==================================================================
+      # Step 5 – print the live URL as a job summary
+      # ==================================================================
+      - name: Job summary
+        run: |
+          echo "## 🚀 HealthOrbit deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Output | Value |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| 🌐 Website | ${{ steps.hosting.outputs.site_url }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| ⚡ API | ${{ steps.backend.outputs.api_url }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| 🔑 UserPoolId | ${{ steps.backend.outputs.pool_id }} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "> Seed demo data (first time): \`cd backend && python scripts/seed_data.py --region ap-south-1 --pool-id ${{ steps.backend.outputs.pool_id }}\`" >> "$GITHUB_STEP_SUMMARY"

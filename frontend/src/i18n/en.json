@@ -1,0 +1,158 @@
+{
+  "app": {
+    "name": "HealthOrbit",
+    "tagline": "Your whole care team, in sync with your medicines"
+  },
+  "nav": {
+    "home": "Home",
+    "medicines": "Medicines",
+    "history": "History",
+    "circle": "Care circle",
+    "patients": "Patients",
+    "dispense": "Dispense",
+    "dispenseHistory": "Dispensing log",
+    "overview": "Overview",
+    "notifications": "Notifications",
+    "profile": "Profile",
+    "signOut": "Sign out"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "loading": "Loading...",
+    "retry": "Try again",
+    "close": "Close",
+    "back": "Back",
+    "today": "Today",
+    "error": "Something went wrong.",
+    "saving": "Saving...",
+    "viewAll": "View all",
+    "email": "Email",
+    "phone": "Phone",
+    "name": "Name",
+    "language": "Language",
+    "password": "Password"
+  },
+  "doses": {
+    "title": "Today's doses",
+    "next": "Next dose",
+    "due": "Due at {{time}}",
+    "taken": "Taken",
+    "missed": "Missed",
+    "upcoming": "Upcoming",
+    "markTaken": "Taken",
+    "markMissed": "Missed",
+    "empty": "No doses are scheduled for today.",
+    "allDone": "All of today's doses are done. Well done!",
+    "takenAt": "Taken at {{time}}",
+    "reason": "Reason: {{reason}}",
+    "overdue": "Overdue",
+    "summary": "{{done}} of {{total}} done"
+  },
+  "missed": {
+    "title": "Why was this dose missed?",
+    "subtitle": "Your care team is told, so someone can help.",
+    "note": "Add a note (optional)",
+    "submit": "Submit",
+    "choose": "Please choose a reason."
+  },
+  "reasons": {
+    "FORGOT": "I forgot",
+    "SIDE_EFFECTS": "Side effects",
+    "RAN_OUT": "Ran out of medicine",
+    "COST": "Cost",
+    "FELT_BETTER": "Felt better",
+    "UNWELL": "Felt unwell",
+    "OTHER": "Other",
+    "NO_REASON": "No reason given"
+  },
+  "adherence": {
+    "title": "Adherence",
+    "lastDays": "Last {{days}} days",
+    "onTrack": "On track",
+    "attention": "Needs attention",
+    "atRisk": "At risk",
+    "noData": "No data yet",
+    "taken": "taken",
+    "missed": "missed"
+  },
+  "patient": {
+    "greeting": "Hello, {{name}}",
+    "medicines": "My medicines",
+    "history": "My history",
+    "noMedicines": "No active prescriptions yet. Your doctor will add them here.",
+    "noHistory": "Your dose history will appear here.",
+    "calendar": "Calendar",
+    "log": "Dose log"
+  },
+  "circle": {
+    "title": "My care circle",
+    "subtitle": "People who can see your doses and are alerted when you miss one.",
+    "invite": "Send invitation",
+    "email": "Their email",
+    "relation": "Relationship",
+    "alerts": "Alerts on missed doses",
+    "revoke": "Remove access",
+    "empty": "No one in your circle yet. Invite a family member or your doctor.",
+    "status": {
+      "PENDING": "Pending",
+      "ACTIVE": "Active",
+      "REVOKED": "Removed"
+    },
+    "rel": {
+      "FAMILY": "Family",
+      "CAREGIVER": "Caretaker",
+      "PHYSICIAN": "Doctor",
+      "PHARMACIST": "Pharmacist"
+    },
+    "sent": "Invitation sent."
+  },
+  "caregiver": {
+    "title": "My patients",
+    "empty": "You are not linked to any patient yet. Ask them to invite you.",
+    "flag": "Missed a dose in the last 24 hours",
+    "view": "View",
+    "readOnly": "Read-only view",
+    "invites": "Invitations"
+  },
+  "profile": {
+    "title": "Profile",
+    "consent": "Data consent",
+    "consentOn": "Accepted on {{date}}",
+    "saved": "Profile updated."
+  },
+  "login": {
+    "title": "Sign in",
+    "submit": "Sign in",
+    "noAccount": "New to HealthOrbit?",
+    "create": "Create an account"
+  },
+  "signup": {
+    "title": "Create your account",
+    "role": "I am a...",
+    "patient": "Patient",
+    "caregiver": "Family / caretaker",
+    "submit": "Create account",
+    "code": "Verification code",
+    "codeHelp": "We emailed a 6-digit code to {{email}}.",
+    "verify": "Verify and continue",
+    "have": "Already have an account?",
+    "resend": "Resend code",
+    "done": "Email verified. Please sign in."
+  },
+  "consent": {
+    "title": "Your health data, your control",
+    "p1": "HealthOrbit records your medicines, doses and reasons for missed doses so your care team can help you stay on treatment.",
+    "p2": "Under India's Digital Personal Data Protection (DPDP) Act, 2023, we process this data only with your consent and only for your care.",
+    "p3": "Only people you invite and who accept can see your data. You can remove anyone at any time from your care circle. Access to your records is logged.",
+    "accept": "I agree and continue",
+    "signOut": "I do not agree (sign out)"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "You are all caught up.",
+    "markRead": "Mark as read",
+    "accept": "Accept",
+    "decline": "Decline"
+  }
+}

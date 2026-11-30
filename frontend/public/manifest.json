@@ -1,0 +1,10 @@
+{
+  "name": "HealthOrbit",
+  "short_name": "HealthOrbit",
+  "description": "Connected care for medication adherence",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#1F5A88",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
