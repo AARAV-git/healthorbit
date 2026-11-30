@@ -57,10 +57,10 @@ jobs:
       # Write a stub .env so Vite env vars resolve during the build check.
       - name: Write stub .env
         run: |
-          echo "VITE_API_URL=https://stub.execute-api.ap-south-1.amazonaws.com/prod" > .env
-          echo "VITE_USER_POOL_ID=ap-south-1_STUB"  >> .env
+          echo "VITE_API_URL=https://stub.execute-api.ap-southeast-2.amazonaws.com/prod" > .env
+          echo "VITE_USER_POOL_ID=ap-southeast-2_STUB"  >> .env
           echo "VITE_USER_POOL_CLIENT_ID=stubclientid"                               >> .env
-          echo "VITE_AWS_REGION=ap-south-1"                                          >> .env
+          echo "VITE_AWS_REGION=ap-southeast-2"                                          >> .env
 
       - name: TypeScript type-check
         run: npx tsc --noEmit
@@ -85,10 +85,11 @@ jobs:
         with:
           aws-access-key-id: "AKIASTUBSTUBSTUBSTUB"
           aws-secret-access-key: "stubsecretstubsecretstubsecretstubsecret"
-          aws-region: ap-south-1
+          aws-region: ap-southeast-2
 
       - name: sam validate --lint
         working-directory: backend
         # validate catches YAML / resource errors; --lint flags SAM best-practice issues.
         # We allow it to fail on "credentials" errors (validate still runs the YAML checks).
         run: sam validate --lint || true
+
